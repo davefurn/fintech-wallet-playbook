@@ -2,8 +2,9 @@ package com.steerbit.app.wallet.services;
 
 import com.steerbit.app.wallet.domain.entity.Transaction;
 import com.steerbit.app.wallet.domain.entity.Wallet;
+import com.steerbit.app.wallet.dto.request.TransferRequest;
 import com.steerbit.app.wallet.dto.response.TransferResponse;
-import com.steerbit.app.wallet.dto.WalletDto;
+import com.steerbit.app.wallet.dto.response.WalletDto;
 import com.steerbit.app.wallet.respository.TransactionRepository;
 import com.steerbit.app.wallet.respository.WalletRepository;
 import lombok.AllArgsConstructor;
@@ -26,34 +27,35 @@ public class WalletService {
 
 
    @Transactional
-   public TransferResponse sendMoney(Long fromId, Long toId, BigDecimal amount){
-      var walletSender = walletRepository.findWalletsByIdI(fromId).orElseThrow(()-> new ResourceNotFoundException("Wallet not found"));
-      var walletReceiver = walletRepository.findWalletsByIdI(toId).orElseThrow(()-> new ResourceNotFoundException("Wallet not found"));
+   public TransferResponse sendMoney(TransferRequest transferRequest) {
+
+      var walletSender = walletRepository.findById(transferRequest.getSenderID()).orElseThrow(()-> new ResourceNotFoundException("Wallet not found"));
+      var walletReceiver = walletRepository.findById(transferRequest.getReceiverID()).orElseThrow(()-> new ResourceNotFoundException("Wallet not found"));
       BigDecimal balanceSender = walletSender.getAmount();
       BigDecimal balanceReceiver = walletReceiver.getAmount();
 
-      BigDecimal newBalanceSender = debitAccount(balanceSender, amount);
+      BigDecimal newBalanceSender = debitAccount(balanceSender, transferRequest.getAmount());
       walletSender.setAmount(newBalanceSender);
       walletSender.setUpdatedDate(LocalDate.now());
 
 
-      BigDecimal newBalanceReceiver = creditAccount(balanceReceiver, amount);
+      BigDecimal newBalanceReceiver = creditAccount(balanceReceiver, transferRequest.getAmount());
       walletReceiver.setAmount(newBalanceReceiver);
       walletReceiver.setUpdatedDate(LocalDate.now());
 
       Transaction transaction = Transaction.builder()
               .senderWallet(walletSender)
               .receiverWallet(walletReceiver)
-              .amount(amount)
+              .amount(transferRequest.getAmount())
               .build();
       transactionRepository.save(transaction);
 
       return TransferResponse.builder()
-              .recipientID(toId)
-              .sendID(fromId)
+              .recipientID(transferRequest.getReceiverID())
+              .sendID(transferRequest.getSenderID())
               .recipientName(walletReceiver.getName())
               .senderName(walletSender.getName())
-              .amount(amount)
+              .amount(transferRequest.getAmount())
               .timeCompleted(LocalDateTime.now())
               .build();
    }
@@ -80,7 +82,7 @@ return WalletDto.builder()
    }
 
    public Wallet findWallet(Long id){
-      return walletRepository.findWalletsByIdI(id).orElseThrow(()-> new ResourceNotFoundException("Wallet not found with id "+ id));
+      return walletRepository.findById(id).orElseThrow(()-> new ResourceNotFoundException("Wallet not found with id "+ id));
    }
 
 
